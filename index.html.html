@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aqua Jungle Owner Dashboard</title>
+<meta name="claude:search" content="Owner dashboard prototype for a water park, resort and restaurant. Manage bookings, prices, rooms, menu, orders, table QR codes, website text and reports, with demo data, in a dark green design.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#062019;--side:#04160f;--card:#0c2f24;--line:#1d4d3c;--ink:#e8f7ef;--mute:#93bcaa;--em:#2fd48f;--warn:#f2c46d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:200px;background:var(--side);padding:16px 8px;flex:none}nav.min{width:56px}nav.min button:not(:first-child){display:none}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--mute)}nav button.on{background:var(--card);color:var(--em)}
+main{flex:1;padding:20px;min-width:0}h1{margin:0 0 4px;font:600 26px Georgia,serif}h2{font:600 18px Georgia,serif;margin:24px 0 8px}
+.demo{color:var(--warn);margin:0 0 16px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--side);border:1px solid var(--line);border-radius:8px;padding:6px 10px}button{cursor:pointer}:focus-visible{outline:2px solid var(--em)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stats div,.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.stats b{display:block;font-size:24px;color:var(--em)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.bars{display:flex;gap:8px;height:160px;align-items:flex-end}.bars div{flex:1;text-align:center;font-size:11px;color:var(--mute)}.bars i{display:block;background:var(--em);border-radius:4px 4px 0 0}
+.qr{background:#fff;color:#000;padding:10px;width:148px;border-radius:8px;text-align:center}
+label{display:block;margin:8px 0;color:var(--mute)}label input,label textarea{display:block;width:100%;max-width:420px}
+@media(max-width:600px){nav{width:130px}main{padding:12px}}
+</style></head><body>
+<nav id="nav"></nav><main id="main"></main>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const day=n=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const B=(n,p,c,d,s,a,paid)=>({name:n,phone:p,cat:c,date:d,status:s,amt:a,paid,paidOn:paid?d:'',note:''});
+const seed={
+bookings:[B('Demo Guest A','90000 00001','Room',day(0),'Confirmed',4500,4500),B('Demo Guest B','90000 00002','Water park',day(-1),'Confirmed',2400,2400),B('Demo Guest C','90000 00003','Room',day(2),'Pending',6000,0),B('Demo Guest D','90000 00004','Water park',day(3),'New',1800,0),B('Demo Guest E','90000 00005','Room',day(-9),'Confirmed',9000,9000)],
+prices:{'Adult ticket':600,'Child ticket':400,'Costume charge':100,'Locker charge':50,'Holiday adult ticket':750,'Holiday child ticket':500},
+rides:[['Wave pool',true],['Rain dance',true],['Family slide',true],['Lazy river',false]],
+rooms:[{name:'Deluxe room',price:3000,desc:'Describe the room',open:true,blocked:''},{name:'Family suite',price:5500,desc:'Describe the suite',open:true,blocked:''}],
+menu:[{name:'Paneer tikka',cat:'Starters',price:260,on:true},{name:'Veg thali',cat:'Mains',price:320,on:true}],
+orders:[{table:1,item:'Veg thali',amt:320,status:'New',date:day(0),paid:false},{table:2,item:'Paneer tikka',amt:260,status:'Served',date:day(0),paid:true}],
+tables:[{n:1,on:true},{n:2,on:true}],
+site:{'Park status':'Open','Announcement':'','Special offer':'','Homepage headline':'Splash, stay and dine at Aqua Jungle','About':'','Contact phone':'','WhatsApp number (with country code)':'','Address':'','Map link':'','Social links':'','FAQ':'','Order page link':'https://example.com/order','Message template':'Hello {name}, about your {cat} enquiry for {date}:'},
+log:[]};
+let S=seed;try{S=JSON.parse(localStorage.aj)||seed}catch(e){}
+let tab='Overview',filter='',cat='All',period='Daily',downloads=null;
+window.claude?.use?.('downloads').then(d=>{downloads=d;draw()});
+function save(what){S.log.unshift(new Date().toLocaleString()+': '+what);S.log=S.log.slice(0,50);try{localStorage.aj=JSON.stringify(S)}catch(e){}draw()}
+const money=()=>[...S.bookings.filter(b=>b.paid).map(b=>({d:b.paidOn,t:b.cat,a:+b.paid})),...S.orders.filter(o=>o.paid).map(o=>({d:o.date,t:'Restaurant',a:o.amt}))];
+const sum=a=>a.reduce((t,x)=>t+x.a,0);
+const table=(h,r)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||'<tr><td>Nothing here yet.</td></tr>'}</table></div>`;
+const inp=(path,v,type='text')=>`<input type="${type}" value="${esc(v)}" data-p="${path}" aria-label="${esc(path)}">`;
+const sel=(path,v,o)=>`<select data-p="${path}" aria-label="Status">${o.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+const chk=(path,v)=>`<input type="checkbox" data-p="${path}" ${v?'checked':''} aria-label="${path}">`;
+const act=(a,t,i='')=>`<button data-a="${a}" data-i="${i}">${t}</button>`;
+const csvBtn=k=>downloads?act('csv','Download CSV',k):'';
+function chart(){const size={Daily:1,Weekly:7,Monthly:30}[period],m=money();const v=[5,4,3,2,1,0].map(i=>{const to=day(-i*size),from=day(-(i+1)*size);return[to.slice(5),sum(m.filter(x=>x.d>from&&x.d<=to))]});const max=Math.max(1,...v.map(x=>x[1]));return`<div class="row">${['Daily','Weekly','Monthly'].map(p=>act('period',p===period?'✓ '+p:p,p)).join('')}</div><div class="box bars">${v.map(([l,a])=>`<div>${a?inr(a):''}<i style="height:${a/max*100}px"></i>${l}</div>`).join('')}</div>`}
+const views={
+Overview(){const b=S.bookings,n=s=>b.filter(x=>x.status===s).length,rooms=S.rooms.length,occ=b.filter(x=>x.cat==='Room'&&x.status==='Confirmed'&&x.date===day(0)).length;
+return`<div class="stats">${[['Total enquiries',b.length],['New enquiries',n('New')],['Confirmed',n('Confirmed')],['Pending',n('Pending')],['Orders today',S.orders.filter(o=>o.date===day(0)).length],['Paid this month',inr(sum(money().filter(x=>x.d.slice(0,7)===day(0).slice(0,7))))],['Room categories booked today',Math.min(occ,rooms)+' of '+rooms],['Customers',new Set(b.map(x=>x.phone)).size]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div><h2>Recorded payments</h2>${chart()}<h2>Recent activity</h2>${S.log.slice(0,6).map(esc).join('<br>')||'No changes yet.'}`},
+Bookings(){const list=S.bookings.map((b,i)=>[b,i]).filter(([b])=>(cat==='All'||b.cat===cat)&&(b.name+b.phone+b.date).toLowerCase().includes(filter.toLowerCase()));
+return`<div class="row"><input id="q" placeholder="Search name, phone or date" value="${esc(filter)}">${act('search','Search')}<select id="cat">${['All','Room','Water park'].map(x=>`<option ${x===cat?'selected':''}>${x}</option>`).join('')}</select>${csvBtn('bookings')}</div>${table(['Guest','Type and date','Status','Quoted ₹','Received ₹','Internal note'],list.map(([b,i])=>[esc(b.name)+'<br>'+esc(b.phone)+(S.site['WhatsApp number (with country code)']?'':'')+`<br><a style="color:var(--em)" target="_blank" rel="noopener" href="https://wa.me/${'91'+b.phone.replace(/\D/g,'').slice(-10)}?text=${encodeURIComponent(S.site['Message template'].replace('{name}',b.name).replace('{cat}',b.cat).replace('{date}',b.date))}">Open WhatsApp chat</a>`,b.cat+'<br>'+inp(`bookings.${i}.date`,b.date,'date'),sel(`bookings.${i}.status`,b.status,['New','Pending','Confirmed','Rejected','Cancelled']),inp(`bookings.${i}.amt`,b.amt,'number'),inp(`bookings.${i}.paid`,b.paid,'number'),inp(`bookings.${i}.note`,b.note)]))}`},
+'Water park'(){return Object.entries(S.prices).map(([k,v])=>`<label>${k} (₹)${inp('prices.'+k,v,'number')}</label>`).join('')+'<h2>Rides open</h2>'+S.rides.map((r,i)=>`<div class="row">${chk(`rides.${i}.1`,r[1])}${esc(r[0])}</div>`).join('')},
+Rooms(){return table(['Name','Price ₹','Description and facilities','Available','Blocked date'],S.rooms.map((r,i)=>[inp(`rooms.${i}.name`,r.name),inp(`rooms.${i}.price`,r.price,'number'),inp(`rooms.${i}.desc`,r.desc),chk(`rooms.${i}.open`,r.open),inp(`rooms.${i}.blocked`,r.blocked,'date')]))+act('room','Add room category')},
+Restaurant(){return'<h2>Menu</h2>'+table(['Dish','Category','Price ₹','Available',''],S.menu.map((m,i)=>[inp(`menu.${i}.name`,m.name),inp(`menu.${i}.cat`,m.cat),inp(`menu.${i}.price`,m.price,'number'),chk(`menu.${i}.on`,m.on),act('delDish','Delete',i)]))+act('dish','Add dish')+'<h2>Orders</h2>'+table(['Table','Item','Amount','Status','Paid'],S.orders.map((o,i)=>[o.table,esc(o.item),inr(o.amt),sel(`orders.${i}.status`,o.status,['New','Preparing','Served','Cancelled']),chk(`orders.${i}.paid`,o.paid)]).sort((a,b)=>a[0]-b[0]))},
+'QR tables'(){return`<p>Set your real order page link under Website. The default link is a placeholder, so don’t print codes yet.</p>${act('table','Add table')}<div class="row">${S.tables.map((t,i)=>`<div class="box">Table ${t.n} ${chk(`tables.${i}.on`,t.on)} active${t.on?`<div class="qr"><div data-qr="${t.n}"></div>Table ${t.n}</div>${downloads?act('png','Download PNG',t.n):''}`:''}</div>`).join('')}</div>`},
+Customers(){const c={};S.bookings.forEach(b=>(c[b.phone]??=[]).push(b));return csvBtn('customers')+table(['Name','Phone','History'],Object.entries(c).map(([p,l])=>[esc(l[0].name),esc(p),l.map(b=>esc(b.cat+' '+b.date+' '+b.status)).join('<br>')]))},
+Website(){return Object.entries(S.site).map(([k,v])=>`<label>${k}${inp('site.'+k,v)}</label>`).join('')},
+Reports(){const m=money(),pend=S.bookings.filter(b=>['New','Pending'].includes(b.status));return`<div class="stats">${['Water park','Room','Restaurant'].map(t=>`<div>${t} payments<b>${inr(sum(m.filter(x=>x.t===t)))}</b></div>`).join('')}<div>Pending quotes, not sales<b>${inr(pend.reduce((t,b)=>t+ +b.amt,0))}</b></div></div><h2>Sales</h2>${chart()}<p>${csvBtn('sales')}</p>`}};
+function draw(){$('#nav').innerHTML=act('min','☰')+Object.keys(views).map(k=>`<button data-a="go" data-i="${k}" class="${k===tab?'on':''}">${k}</button>`).join('');
+$('#main').innerHTML=`<h1>${tab}</h1><p class="demo">Demo data. Changes stay in this browser only; there is no login or server yet.</p>`+views[tab]();
+document.querySelectorAll('[data-qr]').forEach(e=>{if(window.QRCode)new QRCode(e,{text:S.site['Order page link']+'?table='+e.dataset.qr,width:128,height:128});else e.textContent='QR library did not load'})}
+const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,i=el.dataset.i;
+if(a==='go'){tab=i;draw()}else if(a==='min')$('#nav').classList.toggle('min');else if(a==='period'){period=i;draw()}else if(a==='search'){filter=$('#q').value;draw()}
+else if(a==='room'){S.rooms.push({name:'New room',price:0,desc:'',open:false,blocked:''});save('Added room category')}
+else if(a==='dish'){S.menu.push({name:'New dish',cat:'Mains',price:0,on:false});save('Added dish')}
+else if(a==='delDish'){if(el.textContent!=='Confirm delete')el.textContent='Confirm delete';else{S.menu.splice(i,1);save('Deleted dish')}}
+else if(a==='table'){S.tables.push({n:Math.max(0,...S.tables.map(t=>t.n))+1,on:true});save('Added table')}
+else if(a==='png'){const c=document.querySelector(`[data-qr="${i}"] canvas`);if(!c)return;const o=document.createElement('canvas');o.width=o.height=160;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,160,160);x.drawImage(c,16,16);o.toBlob(b=>downloads.save({filename:`table-${i}.png`,data:b}).catch(()=>{}))}
+else if(a==='csv'){const rows=i==='sales'?[['Date','Type','Amount'],...money().map(x=>[x.d,x.t,x.a])]:[['Name','Phone','Type','Date','Status','Quoted','Received'],...S.bookings.map(b=>[b.name,b.phone,b.cat,b.date,b.status,b.amt,b.paid])];downloads.save({filename:i+'.csv',data:rows.map(r=>r.map(q).join(',')).join('\n')}).catch(()=>{})}});
+document.addEventListener('change',e=>{const el=e.target;if(el.id==='cat'){cat=el.value;return draw()}const p=el.dataset.p;if(!p)return;const k=p.split('.'),last=k.pop(),o=k.reduce((o,x)=>o[x],S);o[last]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,+el.value):el.value;if(k[0]==='bookings'&&last==='paid')o.paidOn=day(0);save('Changed '+p)});
+draw();
+</script></body></html>
